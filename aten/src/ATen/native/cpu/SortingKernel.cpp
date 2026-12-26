@@ -97,6 +97,8 @@ bool can_use_radix_sort(const TensorBase& values, const bool descending) {
   if (descending) return false;
   // radix_sort works for integer values
   if (!at::isIntegralType(values.scalar_type(), /*includeBool=*/false)) return false;
+  // fbgemm::radix_sort_parallel is not instantiated for uint16, uint32 and uint64
+  if (c10::isBarebonesUnsignedType(values.scalar_type())) return false;
   // performance improvements are visible for bigger tensor sizes, when radix_sort
   // is accelerated with OpenMP
   if (values.numel() < at::internal::GRAIN_SIZE || !fbgemm::is_radix_sort_accelerated_with_openmp()) return false;

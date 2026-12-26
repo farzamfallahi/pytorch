@@ -21,6 +21,7 @@ from torch.testing._internal.common_device_type import (
 from torch.testing._internal.common_dtype import (
     all_types,
     all_types_and,
+    barebones_unsigned_types,
     floating_types_and,
     integral_types,
 )
@@ -1499,6 +1500,23 @@ class TestSortAndSelectCPU(SortTestHelpers, TestCase):
 
         vals, idxs = torch.sort(tensor, descending=descending, stable=stable)
         self._check_sort_1d(tensor, vals, idxs, descending, stable)
+
+    @dtypes(*barebones_unsigned_types())
+    def test_sort_unique_1d_large_unsigned(self, device, dtype):
+        "Regression test for https://github.com/pytorch/pytorch/issues/205649"
+        # 32768 elements is where 1D integer sort can switch to radix sort
+        repeats = 8192
+        high = torch.iinfo(dtype).max
+        x = torch.tensor([high, 1, 0, high - 1], dtype=dtype, device=device)
+        x = x.repeat(repeats)
+        expected = torch.tensor([0, 1, high - 1, high], dtype=dtype, device=device)
+
+        vals, idxs = torch.sort(x, stable=True)
+        self.assertEqual(vals, expected.repeat_interleave(repeats))
+        expected_idxs = torch.arange(4 * repeats, device=device).view(repeats, 4)
+        self.assertEqual(idxs.view(4, repeats), expected_idxs[:, [2, 1, 3, 0]].t())
+
+        self.assertEqual(torch.unique(x), expected)
 
     @parametrize("path", ["default", "sorting"])
     def test_isin_dispatch(self, device, path):
